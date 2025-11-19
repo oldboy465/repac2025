@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📊 Gerenciamento de Processos UEMA - V3 (Com Backup)</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <link href="https://cdn.datatables.net/2.0.7/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+    <link href="https://cdn.datatables.net/buttons/3.0.2/css/buttons.bootstrap5.min.css" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    
+    <style>
+        body {
+            background-color: #f8f9fa;
+        }
+        .container-fluid {
+            padding: 20px;
+        }
+        .card-header {
+            background-color: #2c3e50; /* Cor escura UEMA-like */
+            color: white;
+            border-bottom: none;
+        }
+        .table-container {
+            margin-top: 20px;
+        }
+        .table-striped > tbody > tr.concluido {
+            background-color: #d4edda !important; /* Verde claro */
+            opacity: 0.7;
+            text-decoration: line-through;
+        }
+        /* Ajuste para ícones nos botões do DataTables */
+        div.dt-buttons > .btn {
+            margin-right: 5px;
+        }
+        .info-card {
+            border-left: 5px solid;
+        }
+        .info-card.bg-primary { border-color: #0d6efd; }
+        .info-card.bg-success { border-color: #198754; }
+        .info-card.bg-warning { border-color: #ffc107; }
+        .info-card.bg-info { border-color: #0dcaf0; }
+        .card-body h4 {
+            font-weight: 700;
+        }
+        .toolbar-custom {
+            background-color: #e9ecef;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid">
+    <div class="card shadow">
+        <div class="card-header">
+            <h1 class="h3 mb-0"><i class="fas fa-sitemap"></i> Painel de Processos de Repactuação e Pagamento</h1>
+            <p class="mb-0">Gerencie, acompanhe e faça backup dos processos da UEMA.</p>
+        </div>
+        <div class="card-body">
+            
+            <div class="row mb-4 g-3">
+                <div class="col-md-3">
+                    <div class="card bg-primary text-white info-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-white-50 mb-0">Total Geral (R$)</p>
+                                    <h4 id="cardValorTotalGeral" class="mb-0">R$ 0,00</h4>
+                                </div>
+                                <i class="fas fa-wallet fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-success text-white info-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-white-50 mb-0">Processos Totais</p>
+                                    <h4 id="cardProcessosTotais" class="mb-0">0</h4>
+                                </div>
+                                <i class="fas fa-list-ol fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-warning text-dark info-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-black-50 mb-0">Valor dos Selecionados (R$)</p>
+                                    <h4 id="cardValorSelecionado" class="mb-0">R$ 0,00</h4>
+                                </div>
+                                <i class="fas fa-hand-pointer fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card bg-info text-white info-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <p class="text-white-50 mb-0">Processos Selecionados</p>
+                                    <h4 id="cardProcessosSelecionados" class="mb-0">0</h4>
+                                </div>
+                                <i class="fas fa-check-double fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="toolbar-custom">
+                <div>
+                    <button type="button" class="btn btn-success btn-lg" data-bs-toggle="modal" data-bs-target="#modalProcesso" onclick="prepararAdicao()">
+                        <i class="fas fa-plus-circle"></i> Adicionar Novo Processo
+                    </button>
+                </div>
+                
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-dark" onclick="exportarDados()">
+                        <i class="fas fa-download"></i> Exportar Backup (JSON)
+                    </button>
+                    
+                    <button type="button" class="btn btn-outline-primary" onclick="document.getElementById('inputFile').click()">
+                        <i class="fas fa-upload"></i> Importar Backup
+                    </button>
+                    <input type="file" id="inputFile" accept=".json" style="display: none;" onchange="importarDados(this)">
+                </div>
+            </div>
+            
+            <div class="table-responsive table-container">
+                <table id="tabelaProcessos" class="table table-striped table-hover align-middle" style="width:100%">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 10px;"></th> <th>Empresa</th>
+                            <th>Proc. Repactuação</th>
+                            <th>Local Proc. Repac</th>
+                            <th>Ação Proc. Repac</th>
+                            <th>Data Proc. Repac</th>
+                            <th>Proc. Autorização</th>
+                            <th>Local Autorização</th>
+                            <th>Data Recebimento Proc. Autorização</th>
+                            <th>Ação Autorização</th>
+                            <th>Valor (R$)</th>
+                            <th>Observações</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalProcesso" tabindex="-1" aria-labelledby="modalProcessoLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="modalProcessoLabel"><i class="fas fa-edit"></i> Detalhes do Processo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="formProcesso">
+                    <input type="hidden" id="processoIndex">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="empresa" class="form-label">Empresa</label>
+                            <input type="text" class="form-control" id="empresa" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="valor" class="form-label">Valor (R$)</label>
+                            <input type="text" class="form-control" id="valor" placeholder="0,00" required>
+                        </div>
+                        
+                        <hr class="mt-4 mb-3">
+                        
+                        <h6 class="text-primary"><i class="fas fa-file-invoice"></i> Processo de Repactuação/Pagamento</h6>
+                        <div class="col-md-4">
+                            <label for="procRepactuacao" class="form-label">Nº Repactuação</label>
+                            <input type="text" class="form-control" id="procRepactuacao" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="localPagamento" class="form-label">Local Proc. Repac</label>
+                            <input type="text" class="form-control" id="localPagamento" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="dataChegadaPagamento" class="form-label">Data Proc. Repac</label>
+                            <input type="date" class="form-control" id="dataChegadaPagamento">
+                        </div>
+                        <div class="col-12">
+                            <label for="acaoPagamento" class="form-label">Ação Proc. Repac</label>
+                            <input type="text" class="form-control" id="acaoPagamento" required>
+                        </div>
+
+                        <hr class="mt-4 mb-3">
+
+                        <h6 class="text-primary"><i class="fas fa-lock"></i> Processo de Autorização</h6>
+                        <div class="col-md-4">
+                            <label for="procAutorizacao" class="form-label">Nº Autorização</label>
+                            <input type="text" class="form-control" id="procAutorizacao" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="localAutorizacao" class="form-label">Local Autorização</label>
+                            <input type="text" class="form-control" id="localAutorizacao" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="dataChegadaAutorizacao" class="form-label">Data Recebimento Proc. Autorização</label>
+                            <input type="date" class="form-control" id="dataChegadaAutorizacao">
+                        </div>
+                        <div class="col-12">
+                            <label for="acaoAutorizacao" class="form-label">Ação Autorização</label>
+                            <input type="text" class="form-control" id="acaoAutorizacao" required>
+                        </div>
+
+                        <hr class="mt-4 mb-3">
+
+                        <div class="col-12">
+                            <label for="observacoes" class="form-label"><i class="fas fa-comment-dots"></i> Observações</label>
+                            <textarea class="form-control" id="observacoes" rows="3"></textarea>
+                        </div>
+
+                    </div>
+                    
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times"></i> Fechar</button>
+                <button type="submit" form="formProcesso" class="btn btn-primary"><i class="fas fa-save"></i> Salvar Alterações</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalWhatsapp" tabindex="-1" aria-labelledby="modalWhatsappLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="modalWhatsappLabel"><i class="fab fa-whatsapp"></i> Dados para WhatsApp</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <textarea class="form-control" id="whatsappContent" rows="15" readonly></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"><i class="fas fa-times"></i> Fechar</button>
+                <button type="button" class="btn btn-success" onclick="copiarConteudo()"><i class="fas fa-copy"></i> Copiar Conteúdo</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://cdn.datatables.net/2.0.7/js/dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/2.0.7/js/dataTables.bootstrap5.min.js"></script>
+
+<script src="https://cdn.datatables.net/buttons/3.0.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+<script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.print.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/3.0.2/js/buttons.colVis.min.js"></script>
+
+<script>
+    // --- Gerenciamento de Dados ---
+    
+    // Armazenamento local dos dados (inicia com dados padrão se vazio)
+    let dadosIniciais = [
+        { empresa: 'REAL CT 52', procRepactuacao: '202524020123279', localPagamento: 'CPO', acaoPagamento: 'PRÉ-EMPENHO E EMPENHO', dataChegadaPagamento: '', procAutorizacao: '202524020121207', localAutorizacao: 'CONTRATOS', dataChegadaAutorizacao: '', acaoAutorizacao: 'ABERTURA DO PROCESSO DE PAGAMENTO', valor: '116.168,86', observacoes: '', concluido: false },
+        { empresa: 'SERVFAZ', procRepactuacao: '202524020120469', localPagamento: 'CPO', acaoPagamento: 'PRÉ-EMPENHO E EMPENHO', dataChegadaPagamento: '', procAutorizacao: '202524020127199', localAutorizacao: 'CONTRATOS', dataChegadaAutorizacao: '', acaoAutorizacao: 'AGUARDANDO MANIFESTAÇÃO QUANTO A PESQUISA DE PREÇO REALIZADA PELA CCS', valor: '335.089,15', observacoes: '', concluido: false },
+        { empresa: 'CLASI', procRepactuacao: '202524020123334', localPagamento: 'CPO', acaoPagamento: 'PRÉ-EMPENHO E EMPENHO', dataChegadaPagamento: '', procAutorizacao: '202524020126449', localAutorizacao: 'GPROINFRA', dataChegadaAutorizacao: '', acaoAutorizacao: 'ENVIAR PARA CONTRATOS SE MANIFESTAR QUANTO AS INFORMAÇÕES PRESTADAS', valor: '795.451,11', observacoes: '', concluido: false },
+        { empresa: 'REAL CT 51', procRepactuacao: '202524020122985', localPagamento: 'CPO', acaoPagamento: 'PRÉ-EMPENHO E EMPENHO', dataChegadaPagamento: '', procAutorizacao: '202524020125750', localAutorizacao: 'SALIC', dataChegadaAutorizacao: '', acaoAutorizacao: 'ASSINAR E ENVIAR DEVOLVER O PROCESSO PARA UEMA', valor: '38.404,08', observacoes: '', concluido: false },
+        { empresa: 'C&S', procRepactuacao: '202524020123636', localPagamento: 'CONTRATOS', acaoPagamento: 'MANIFESTAÇÃO E ENVIO PARA EMPENHO APÓS AUTORIZAÇÃO', dataChegadaPagamento: '', procAutorizacao: '202524020127237', localAutorizacao: 'REITORIA', dataChegadaAutorizacao: '', acaoAutorizacao: 'ENVIAR AS INFORMAÇÕES SOLICITADAS PARA A SEMAG', valor: '596.582,64', observacoes: '', concluido: false },
+        { empresa: 'GLOBAL', procRepactuacao: '202524020121393', localPagamento: 'CONTRATOS', acaoPagamento: 'EMPENHADO. AGUARDANDO AUTORIZAÇÃO PARA EMITIR PROCESSO DE PAGAMENTO', dataChegadaPagamento: '', procAutorizacao: '202524020127401', localAutorizacao: 'GPROINFRA', dataChegadaAutorizacao: '', acaoAutorizacao: 'ENVIAR PARA CONTRATOS COM INFORMAÇÕES SOLICITADAS PELA SEMAG', valor: '281.396,06', observacoes: '', concluido: false }
+    ];
+
+    let processos = JSON.parse(localStorage.getItem('processosData')) || dadosIniciais;
+    let dataTable;
+    let processosSelecionados = [];
+
+    function salvarDados() {
+        localStorage.setItem('processosData', JSON.stringify(processos));
+        atualizarCards();
+    }
+
+    // --- Funções de Importação e Exportação (NOVO) ---
+
+    function exportarDados() {
+        const dataStr = JSON.stringify(processos, null, 2);
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        
+        const exportFileDefaultName = 'backup_processos_uema_' + new Date().toISOString().slice(0,10) + '.json';
+        
+        const linkElement = document.createElement('a');
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', exportFileDefaultName);
+        linkElement.click();
+    }
+
+    function importarDados(input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const json = JSON.parse(e.target.result);
+                if (Array.isArray(json)) {
+                    if (confirm("Isso irá substituir todos os dados atuais pelos dados do arquivo. Deseja continuar?")) {
+                        processos = json;
+                        processosSelecionados = []; // Limpa seleção
+                        salvarDados();
+                        recarregarDataTable();
+                        alert("Dados importados com sucesso!");
+                    }
+                } else {
+                    alert("O arquivo selecionado não está no formato correto (não é uma lista).");
+                }
+            } catch (error) {
+                alert("Erro ao ler o arquivo. Verifique se é um JSON válido.");
+                console.error(error);
+            }
+            // Limpa o input para permitir selecionar o mesmo arquivo novamente se necessário
+            input.value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    // --- Utilitários de Formatação ---
+
+    function valorParaNumero(valorString) {
+        if(!valorString) return 0;
+        if(typeof valorString === 'number') return valorString;
+        // Remove apenas os pontos (milhar) e troca virgula por ponto
+        return parseFloat(valorString.replace(/\./g, '').replace(',', '.'));
+    }
+
+    function formatarValor(numero) {
+        if (typeof numero !== 'number' || isNaN(numero)) return 'R$ 0,00';
+        return 'R$ ' + numero.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatarData(data) {
+        if (!data) return '';
+        const [ano, mes, dia] = data.split('-');
+        return `${dia}/${mes}/${ano}`;
+    }
+
+    // --- Configuração da Tabela ---
+
+    function getTabelaData() {
+        return processos.map((p, index) => {
+            const dataPagto = p.dataChegadaPagamento ? formatarData(p.dataChegadaPagamento) : '<span class="badge bg-secondary">Não Informada</span>';
+            const dataAutorizacao = p.dataChegadaAutorizacao ? formatarData(p.dataChegadaAutorizacao) : '<span class="badge bg-secondary">Não Informada</span>';
+            
+            const checkbox = `<input type="checkbox" class="process-checkbox" data-index="${index}" ${processosSelecionados.includes(index) ? 'checked' : ''}>`;
+
+            const botoesAcoes = `
+                <div class="d-flex flex-nowrap">
+                    <button class="btn btn-sm btn-primary me-2" onclick="editarProcesso(${index})" title="Editar"><i class="fas fa-pencil-alt"></i></button>
+                    <button class="btn btn-sm btn-danger me-2" onclick="deletarProcesso(${index})" title="Deletar"><i class="fas fa-trash-alt"></i></button>
+                    <button class="btn btn-sm ${p.concluido ? 'btn-warning' : 'btn-success'}" onclick="alternarConcluido(${index})" title="${p.concluido ? 'Reabrir' : 'Concluir'}">
+                        <i class="fas ${p.concluido ? 'fa-undo' : 'fa-check-circle'}"></i>
+                    </button>
+                </div>
+            `;
+            
+            return [
+                checkbox,
+                p.empresa,
+                p.procRepactuacao,
+                p.localPagamento,
+                p.acaoPagamento,
+                dataPagto,
+                p.procAutorizacao,
+                p.localAutorizacao,
+                dataAutorizacao,
+                p.acaoAutorizacao,
+                'R$ ' + p.valor,
+                p.observacoes || '<span class="badge bg-light text-dark">Nenhuma</span>',
+                botoesAcoes
+            ];
+        });
+    }
+
+    // --- Lógica dos Cards ---
+    function atualizarCards() {
+        const valorTotal = processos.reduce((soma, p) => soma + valorParaNumero(p.valor), 0);
+        
+        $('#cardValorTotalGeral').text(formatarValor(valorTotal));
+        $('#cardProcessosTotais').text(processos.length);
+
+        const processosFiltrados = processos.filter((_, index) => processosSelecionados.includes(index));
+        const valorSelecionado = processosFiltrados.reduce((soma, p) => soma + valorParaNumero(p.valor), 0);
+
+        $('#cardValorSelecionado').text(formatarValor(valorSelecionado));
+        $('#cardProcessosSelecionados').text(processosSelecionados.length);
+    }
+    
+    function handleCheckboxChange() {
+        const checkboxes = dataTable.rows().nodes().to$().find('.process-checkbox');
+        processosSelecionados = [];
+        checkboxes.each(function() {
+            if ($(this).is(':checked')) {
+                const index = parseInt($(this).data('index'));
+                processosSelecionados.push(index);
+            }
+        });
+        atualizarCards();
+    }
+
+    // --- Inicialização DataTables ---
+    function inicializarDataTable() {
+        if ($.fn.DataTable.isDataTable('#tabelaProcessos')) {
+            dataTable.destroy();
+        }
+
+        dataTable = $('#tabelaProcessos').DataTable({
+            data: getTabelaData(),
+            columns: [
+                { title: "", orderable: false, searchable: false, width: "10px" },
+                { title: "Empresa" },
+                { title: "Proc. Repactuação" },
+                { title: "Local Proc. Repac" },
+                { title: "Ação Proc. Repac" },
+                { title: "Data Proc. Repac" },
+                { title: "Proc. Autorização" },
+                { title: "Local Autorização" },
+                { title: "Data Recebimento Proc. Autorização" },
+                { title: "Ação Autorização" },
+                { title: "Valor (R$)" },
+                { title: "Observações" },
+                { title: "Ações", orderable: false, searchable: false }
+            ],
+            rowCallback: function(row, data, index) {
+                if (processos[index].concluido) {
+                    $(row).addClass('concluido');
+                }
+            },
+            dom: 'Bfrtip', 
+            buttons: [
+                { extend: 'copyHtml5', text: '<i class="fas fa-copy"></i> Copiar Tabela', className: 'btn-dark' },
+                { extend: 'excelHtml5', text: '<i class="fas fa-file-excel"></i> Excel', className: 'btn-success' },
+                { extend: 'csvHtml5', text: '<i class="fas fa-file-csv"></i> CSV', className: 'btn-info' },
+                { extend: 'pdfHtml5', text: '<i class="fas fa-file-pdf"></i> PDF', className: 'btn-danger', orientation: 'landscape' },
+                { extend: 'print', text: '<i class="fas fa-print"></i> Imprimir', className: 'btn-secondary' },
+                { text: '<i class="fab fa-whatsapp"></i> WhatsApp', action: function ( e, dt, node, config ) { gerarConteudoWhatsapp(); }, className: 'btn-success' }
+            ],
+            language: { url: 'https://cdn.datatables.net/plug-ins/2.0.7/i18n/pt-BR.json' },
+            order: [[1, 'asc']]
+        });
+        
+        $('#tabelaProcessos tbody').on('change', '.process-checkbox', handleCheckboxChange);
+    }
+
+    function recarregarDataTable() {
+        dataTable.clear().rows.add(getTabelaData()).draw();
+        atualizarCards();
+    }
+
+    // --- CRUD (Criar, Ler, Atualizar, Deletar) ---
+
+    function prepararAdicao() {
+        $('#modalProcessoLabel').text('Adicionar Novo Processo');
+        $('#formProcesso').trigger('reset');
+        $('#processoIndex').val('');
+    }
+
+    function salvarProcesso(event) {
+        event.preventDefault();
+        
+        const index = $('#processoIndex').val();
+        
+        const novoProcesso = {
+            empresa: $('#empresa').val().toUpperCase(),
+            procRepactuacao: $('#procRepactuacao').val(),
+            localPagamento: $('#localPagamento').val().toUpperCase(),
+            acaoPagamento: $('#acaoPagamento').val(),
+            dataChegadaPagamento: $('#dataChegadaPagamento').val(),
+            procAutorizacao: $('#procAutorizacao').val(),
+            localAutorizacao: $('#localAutorizacao').val().toUpperCase(),
+            dataChegadaAutorizacao: $('#dataChegadaAutorizacao').val(),
+            acaoAutorizacao: $('#acaoAutorizacao').val(),
+            valor: $('#valor').val() || '0,00', // Pega o valor mascarado direto
+            observacoes: $('#observacoes').val(),
+            concluido: index === '' ? false : processos[index].concluido 
+        };
+        
+        if (index === '') {
+            processos.push(novoProcesso);
+        } else {
+            processos[index] = novoProcesso;
+        }
+        
+        salvarDados();
+        recarregarDataTable();
+        
+        const modalEl = document.getElementById('modalProcesso');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        modal.hide();
+    }
+
+    function editarProcesso(index) {
+        const processo = processos[index];
+        $('#modalProcessoLabel').text(`Editar Processo: ${processo.empresa}`);
+        $('#processoIndex').val(index);
+        $('#empresa').val(processo.empresa);
+        $('#procRepactuacao').val(processo.procRepactuacao);
+        $('#localPagamento').val(processo.localPagamento);
+        $('#acaoPagamento').val(processo.acaoPagamento);
+        $('#dataChegadaPagamento').val(processo.dataChegadaPagamento);
+        $('#procAutorizacao').val(processo.procAutorizacao);
+        $('#localAutorizacao').val(processo.localAutorizacao);
+        $('#dataChegadaAutorizacao').val(processo.dataChegadaAutorizacao);
+        $('#acaoAutorizacao').val(processo.acaoAutorizacao);
+        $('#valor').val(processo.valor);
+        $('#observacoes').val(processo.observacoes);
+        
+        const modalProcesso = new bootstrap.Modal(document.getElementById('modalProcesso'));
+        modalProcesso.show();
+    }
+
+    function deletarProcesso(index) {
+        if (confirm(`Tem certeza que deseja DELETAR o processo da empresa ${processos[index].empresa}?`)) {
+            processos.splice(index, 1);
+            processosSelecionados = processosSelecionados.filter(i => i !== index);
+            salvarDados();
+            recarregarDataTable();
+        }
+    }
+
+    function alternarConcluido(index) {
+        processos[index].concluido = !processos[index].concluido;
+        salvarDados();
+        recarregarDataTable();
+    }
+
+    // --- WhatsApp ---
+
+    function gerarConteudoWhatsapp() {
+        let conteudo = "📝 *Acompanhamento de Processos UEMA* 📊\n\n";
+
+        const listaProcessos = processosSelecionados.length > 0 
+            ? processos.filter((_, index) => processosSelecionados.includes(index))
+            : processos;
+
+        listaProcessos.forEach((p, index) => {
+            const status = p.concluido ? "✅ CONCLUÍDO" : "⏳ PENDENTE";
+            
+            conteudo += `--- EMPRESA: ${p.empresa} (${status}) ---\n`;
+            conteudo += `*VALOR:* R$ ${p.valor}\n\n`;
+            
+            conteudo += `*PROCESSO DE REPACTUAÇÃO/PAGAMENTO*\n`;
+            conteudo += `Nº: ${p.procRepactuacao}\n`;
+            conteudo += `Local Proc. Repac: ${p.localPagamento} (Chegada: ${p.dataChegadaPagamento ? formatarData(p.dataChegadaPagamento) : 'ND'})\n`;
+            conteudo += `Ação Proc. Repac: ${p.acaoPagamento}\n\n`;
+
+            conteudo += `*PROCESSO DE AUTORIZAÇÃO*\n`;
+            conteudo += `Nº: ${p.procAutorizacao}\n`;
+            conteudo += `Local Autorização: ${p.localAutorizacao} (Chegada: ${p.dataChegadaAutorizacao ? formatarData(p.dataChegadaAutorizacao) : 'ND'})\n`;
+            conteudo += `Ação Autorização: ${p.acaoAutorizacao}\n\n`;
+
+            if (p.observacoes) {
+                conteudo += `*OBSERVAÇÕES:* ${p.observacoes}\n\n`;
+            }
+
+            conteudo += "\n\n"; 
+        });
+
+        $('#whatsappContent').val(conteudo.trim());
+        const modalWhatsapp = new bootstrap.Modal(document.getElementById('modalWhatsapp'));
+        modalWhatsapp.show();
+    }
+
+    function copiarConteudo() {
+        const textarea = document.getElementById('whatsappContent');
+        textarea.select();
+        document.execCommand('copy');
+        alert('Conteúdo copiado para a área de transferência! Cole no WhatsApp.');
+        const modalEl = document.getElementById('modalWhatsapp');
+        const modal = bootstrap.Modal.getInstance(modalEl);
+        modal.hide();
+    }
+
+    // --- Inicialização ---
+    $(document).ready(function() {
+        inicializarDataTable();
+        atualizarCards();
+        
+        $('#formProcesso').on('submit', salvarProcesso);
+        
+        // CORREÇÃO DA ESCRITA DO VALOR: MÁSCARA AUTOMÁTICA NO KEYUP
+        $('#valor').on('keyup', function() {
+            var v = $(this).val();
+            v = v.replace(/\D/g, ""); // Remove tudo que não é dígito
+            if (v === "") { $(this).val(""); return; }
+            v = (parseInt(v) / 100).toFixed(2) + ""; // Divide por 100 para gerar centavos
+            v = v.replace(".", ","); // Troca ponto decimal por vírgula
+            v = v.replace(/(\d)(?=(\d{3})+(?!\d))/g, "$1."); // Coloca ponto de milhar
+            $(this).val(v);
+        });
+    });
+
+</script>
+</body>
+</html>
